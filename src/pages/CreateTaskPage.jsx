@@ -1,5 +1,7 @@
 
 import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ClipboardPlus, RotateCcw } from "lucide-react";
 
@@ -15,27 +17,88 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 
+// 1. Define Zod validation schema
+const taskSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Task title is required.")
+    .min(3, "Title must contain at least 3 characters."),
+
+  description: z
+    .string()
+    .trim()
+    .min(1, "Description is required.")
+    .min(10, "Description must contain at least 10 characters."),
+
+  assignedEmployee: z
+    .string()
+    .min(1, "Please select an employee.")
+    .refine(
+      (value) => ["Arun", "Priya", "Rahul", "Sneha"].includes(value),
+      "Please select a valid employee."
+    ),
+
+  priority: z.enum(["Low", "Medium", "High"], {
+    message: "Please select a priority.",
+  }),
+
+  dueDate: z
+    .string()
+    .min(1, "Please select a due date.")
+    .refine((value) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+
+      const [year, month, day] = value.split("-").map(Number);
+      const date = new Date(Date.UTC(year, month - 1, day));
+
+      return (
+        date.getUTCFullYear() === year &&
+        date.getUTCMonth() === month - 1 &&
+        date.getUTCDate() === day
+      );
+    }, "Please enter a valid due date."),
+
+  status: z.enum(["Pending", "In Progress", "Completed"], {
+    message: "Please select a task status.",
+  }),
+});
+
 function CreateTaskPage() {
+  // 2. Integrate Zod with React Hook Form
   const {
     register,
     handleSubmit,
     reset,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm({
+    resolver: zodResolver(taskSchema),
     defaultValues: {
       title: "",
       description: "",
       assignedEmployee: "",
-      priority: "Medium",
+      priority: "",
       dueDate: "",
-      status: "Pending",
+      status: "",
     },
   });
 
+  // 3. Submit only validated data
   const onSubmit = (data) => {
     console.log("New Task Submitted:", data);
     alert("Task created successfully! Check the console.");
     reset();
+  };
+
+  // Reusable error message
+  const ErrorMessage = ({ error }) => {
+    if (!error) return null;
+
+    return (
+      <p className="text-sm text-red-400" role="alert">
+        {error.message}
+      </p>
+    );
   };
 
   return (
@@ -81,6 +144,7 @@ function CreateTaskPage() {
           <CardContent>
             <form
               onSubmit={handleSubmit(onSubmit)}
+              noValidate
               className="space-y-6"
             >
 
@@ -94,21 +158,12 @@ function CreateTaskPage() {
                   id="title"
                   type="text"
                   placeholder="Enter task title"
-                  {...register("title", {
-                    required: "Task title is required.",
-                    minLength: {
-                      value: 3,
-                      message: "Title must contain at least 3 characters.",
-                    },
-                  })}
+                  aria-invalid={!!errors.title}
+                  {...register("title")}
                   className="h-11 border-slate-700 bg-[#0c1220] text-white placeholder:text-slate-500"
                 />
 
-                {errors.title && (
-                  <p className="text-sm text-red-400">
-                    {errors.title.message}
-                  </p>
-                )}
+                <ErrorMessage error={errors.title} />
               </div>
 
               {/* Description */}
@@ -121,21 +176,12 @@ function CreateTaskPage() {
                   id="description"
                   rows={4}
                   placeholder="Describe the task..."
-                  {...register("description", {
-                    required: "Description is required.",
-                    minLength: {
-                      value: 10,
-                      message: "Description must contain at least 10 characters.",
-                    },
-                  })}
+                  aria-invalid={!!errors.description}
+                  {...register("description")}
                   className="w-full resize-y rounded-md border border-slate-700 bg-[#0c1220] px-3 py-2 text-sm text-white placeholder:text-slate-500 outline-none transition focus:ring-2 focus:ring-cyan-400"
                 />
 
-                {errors.description && (
-                  <p className="text-sm text-red-400">
-                    {errors.description.message}
-                  </p>
-                )}
+                <ErrorMessage error={errors.description} />
               </div>
 
               <div className="grid gap-6 sm:grid-cols-2">
@@ -148,9 +194,8 @@ function CreateTaskPage() {
 
                   <select
                     id="assignedEmployee"
-                    {...register("assignedEmployee", {
-                      required: "Please select an employee.",
-                    })}
+                    aria-invalid={!!errors.assignedEmployee}
+                    {...register("assignedEmployee")}
                     className="h-11 w-full rounded-md border border-slate-700 bg-[#0c1220] px-3 text-sm text-white outline-none focus:ring-2 focus:ring-cyan-400"
                   >
                     <option value="">Select employee</option>
@@ -160,28 +205,28 @@ function CreateTaskPage() {
                     <option value="Sneha">Sneha</option>
                   </select>
 
-                  {errors.assignedEmployee && (
-                    <p className="text-sm text-red-400">
-                      {errors.assignedEmployee.message}
-                    </p>
-                  )}
+                  <ErrorMessage error={errors.assignedEmployee} />
                 </div>
 
                 {/* Priority */}
                 <div className="space-y-2">
                   <Label htmlFor="priority" className="text-slate-300">
-                    Priority
+                    Priority *
                   </Label>
 
                   <select
                     id="priority"
+                    aria-invalid={!!errors.priority}
                     {...register("priority")}
                     className="h-11 w-full rounded-md border border-slate-700 bg-[#0c1220] px-3 text-sm text-white outline-none focus:ring-2 focus:ring-cyan-400"
                   >
+                    <option value="">Select priority</option>
                     <option value="Low">Low</option>
                     <option value="Medium">Medium</option>
                     <option value="High">High</option>
                   </select>
+
+                  <ErrorMessage error={errors.priority} />
                 </div>
 
                 {/* Due Date */}
@@ -193,34 +238,33 @@ function CreateTaskPage() {
                   <Input
                     id="dueDate"
                     type="date"
-                    {...register("dueDate", {
-                      required: "Please select a due date.",
-                    })}
+                    aria-invalid={!!errors.dueDate}
+                    {...register("dueDate")}
                     className="h-11 border-slate-700 bg-[#0c1220] text-white"
                   />
 
-                  {errors.dueDate && (
-                    <p className="text-sm text-red-400">
-                      {errors.dueDate.message}
-                    </p>
-                  )}
+                  <ErrorMessage error={errors.dueDate} />
                 </div>
 
                 {/* Task Status */}
                 <div className="space-y-2">
                   <Label htmlFor="status" className="text-slate-300">
-                    Task Status
+                    Task Status *
                   </Label>
 
                   <select
                     id="status"
+                    aria-invalid={!!errors.status}
                     {...register("status")}
                     className="h-11 w-full rounded-md border border-slate-700 bg-[#0c1220] px-3 text-sm text-white outline-none focus:ring-2 focus:ring-cyan-400"
                   >
+                    <option value="">Select status</option>
                     <option value="Pending">Pending</option>
                     <option value="In Progress">In Progress</option>
                     <option value="Completed">Completed</option>
                   </select>
+
+                  <ErrorMessage error={errors.status} />
                 </div>
 
               </div>
@@ -240,6 +284,7 @@ function CreateTaskPage() {
 
                 <Button
                   type="submit"
+                  disabled={isSubmitting}
                   className="bg-cyan-500 font-semibold text-slate-950 hover:bg-cyan-400"
                 >
                   <ClipboardPlus size={16} />
