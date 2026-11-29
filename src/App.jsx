@@ -1,38 +1,27 @@
-
-import { useState } from "react";
-import SystemBanner from "./components/SystemBanner";
-import "./App.css";
+import LandingPage from "./pages/LandingPage";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import SystemStatusPage from "./pages/SystemStatusPage";
+import LoginPage from "./pages/LoginPage";
+import RegisterPage from "./pages/RegisterPage";
+function PlaceholderPage({ title }) {
+  return (
+    <main className="min-h-screen flex items-center justify-center bg-background text-foreground">
+      <h1 className="text-2xl font-semibold">{title}</h1>
+    </main>
+  );
+}
 
 function App() {
-  const [status, setStatus] = useState("operational");
-
   return (
-    <main className="app-container">
-      <SystemBanner
-        appName="PulseWorks-AI"
-        environment={import.meta.env.MODE}
-        status={status}
-      />
-
-      <section className="status-controls">
-        <h3>System Status Controls</h3>
-        <p>Change the system status to test the dynamic banner.</p>
-
-        <div className="control-buttons">
-          <button onClick={() => setStatus("operational")}>
-            Operational
-          </button>
-
-          <button onClick={() => setStatus("maintenance")}>
-            Maintenance
-          </button>
-
-          <button onClick={() => setStatus("offline")}>
-            Offline
-          </button>
-        </div>
-      </section>
-    </main>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/system-status" element={<SystemStatusPage />} />
+        <Route path="*" element={<PlaceholderPage title="404 - Page Not Found" />} />
+      </Routes>
+    </BrowserRouter>
   );
 }
 
