@@ -4,6 +4,8 @@ import SystemStatusPage from "./pages/SystemStatusPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import CreateTaskPage from "./pages/CreateTaskPage";
+import DashboardPage from "./pages/DashboardPage";
+
 function PlaceholderPage({ title }) {
   return (
     <main className="min-h-screen flex items-center justify-center bg-background text-foreground">
@@ -21,6 +23,7 @@ function App() {
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/system-status" element={<SystemStatusPage />} />
         <Route path="/create-task" element={<CreateTaskPage />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="*" element={<PlaceholderPage title="404 - Page Not Found" />} />
       </Routes>
     </BrowserRouter>

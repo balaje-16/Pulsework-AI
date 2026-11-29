@@ -6,8 +6,8 @@ import {
   X,
   Hexagon,
   ClipboardPlus,
+  LayoutDashboard,
 } from "lucide-react";
-
 import { Button } from "@/components/ui/button";
 
 function Navbar() {
@@ -81,6 +81,14 @@ function Navbar() {
             <ClipboardPlus size={16} className="mr-2" />
             Create Task
           </Button>
+          <Button
+            variant="outline"
+            className="border-white/10 text-slate-300 hover:bg-white/5 hover:text-white"
+            onClick={() => handleNavigation("/dashboard")}
+            >
+            <LayoutDashboard size={16} className="mr-2" />
+            Dashboard
+            </Button>
 
         </div>
 
@@ -133,7 +141,13 @@ function Navbar() {
             <ClipboardPlus size={16} className="mr-2" />
             Create Task
           </Button>
-
+          <Button
+            variant="outline"
+            onClick={() => handleNavigation("/dashboard")}
+            >
+            <LayoutDashboard size={16} className="mr-2" />
+            Dashboard
+            </Button>
         </div>
       )}
 
