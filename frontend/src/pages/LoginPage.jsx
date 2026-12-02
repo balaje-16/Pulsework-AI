@@ -1,5 +1,6 @@
 
 import { Link, useNavigate } from "react-router-dom";
+import { useState } from "react";
 import { ArrowLeft, Hexagon } from "lucide-react";
 
 import {
@@ -12,15 +13,33 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { loginUser, saveAuthToken } from "@/lib/api";
 
 function LoginPage() {
   const navigate = useNavigate();
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleLogin(event) {
+  async function handleLogin(event) {
     event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const email = String(formData.get("email") || "");
+    const password = String(formData.get("password") || "");
+    setError("");
+    setIsSubmitting(true);
 
-    // Frontend demonstration only.
-    alert("Login UI submitted successfully!");
+    try {
+      const { token } = await loginUser({ email, password });
+      saveAuthToken(token);
+      navigate("/dashboard", { replace: true });
+    } catch (requestError) {
+      setError(
+        requestError.response?.data?.message ||
+          "Unable to log in. Please check your details and try again."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -66,6 +85,7 @@ function LoginPage() {
                 </Label>
                 <Input
                   id="email"
+                  name="email"
                   type="email"
                   placeholder="you@example.com"
                   required
@@ -90,6 +110,7 @@ function LoginPage() {
 
                 <Input
                   id="password"
+                  name="password"
                   type="password"
                   placeholder="Enter your password"
                   required
@@ -99,10 +120,16 @@ function LoginPage() {
 
               <Button
                 type="submit"
+                disabled={isSubmitting}
                 className="h-11 w-full bg-cyan-500 font-semibold text-slate-950 hover:bg-cyan-400"
               >
-                Login
+                {isSubmitting ? "Signing in..." : "Login"}
               </Button>
+              {error && (
+                <p role="alert" className="text-sm text-red-400">
+                  {error}
+                </p>
+              )}
             </form>
 
             <div className="mt-6 border-t border-white/10 pt-6 text-center text-sm text-slate-400">

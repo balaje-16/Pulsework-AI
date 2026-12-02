@@ -1,10 +1,15 @@
 import LandingPage from "./pages/LandingPage";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import SystemStatusPage from "./pages/SystemStatusPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import CreateTaskPage from "./pages/CreateTaskPage";
 import DashboardPage from "./pages/DashboardPage";
+import { hasAuthToken } from "./lib/api";
+
+function ProtectedRoute({ children }) {
+  return hasAuthToken() ? children : <Navigate to="/login" replace />;
+}
 
 function PlaceholderPage({ title }) {
   return (
@@ -22,8 +27,22 @@ function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/system-status" element={<SystemStatusPage />} />
-        <Route path="/create-task" element={<CreateTaskPage />} />
-        <Route path="/dashboard" element={<DashboardPage />} />
+        <Route
+          path="/create-task"
+          element={
+            <ProtectedRoute>
+              <CreateTaskPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard"
+          element={
+            <ProtectedRoute>
+              <DashboardPage />
+            </ProtectedRoute>
+          }
+        />
         <Route path="*" element={<PlaceholderPage title="404 - Page Not Found" />} />
       </Routes>
     </BrowserRouter>

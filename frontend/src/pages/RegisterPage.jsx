@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Hexagon } from "lucide-react";
 
 import {
@@ -13,14 +13,21 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { registerUser } from "@/lib/api";
 
 function RegisterPage() {
+  const navigate = useNavigate();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleRegister(event) {
+  async function handleRegister(event) {
     event.preventDefault();
+
+    const formData = new FormData(event.currentTarget);
+    const fullName = String(formData.get("fullName") || "");
+    const email = String(formData.get("email") || "");
 
     if (password !== confirmPassword) {
       setError("Passwords do not match.");
@@ -28,7 +35,18 @@ function RegisterPage() {
     }
 
     setError("");
-    alert("Registration UI submitted successfully!");
+    setIsSubmitting(true);
+    try {
+      await registerUser({ fullName, email, password });
+      navigate("/", { replace: true });
+    } catch (requestError) {
+      setError(
+        requestError.response?.data?.message ||
+          "Unable to create your account. Please try again."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -74,6 +92,7 @@ function RegisterPage() {
                 </Label>
                 <Input
                   id="fullName"
+                  name="fullName"
                   type="text"
                   placeholder="Your full name"
                   required
@@ -87,6 +106,7 @@ function RegisterPage() {
                 </Label>
                 <Input
                   id="registerEmail"
+                  name="email"
                   type="email"
                   placeholder="you@example.com"
                   required
@@ -100,6 +120,7 @@ function RegisterPage() {
                 </Label>
                 <Input
                   id="registerPassword"
+                  name="password"
                   type="password"
                   placeholder="Create a password"
                   value={password}
@@ -142,9 +163,10 @@ function RegisterPage() {
 
               <Button
                 type="submit"
+                disabled={isSubmitting}
                 className="h-11 w-full bg-cyan-500 font-semibold text-slate-950 hover:bg-cyan-400"
               >
-                Create Account
+                {isSubmitting ? "Creating account..." : "Create Account"}
               </Button>
             </form>
 

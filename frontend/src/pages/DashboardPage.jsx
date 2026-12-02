@@ -13,21 +13,12 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { fetchTasks } from "@/lib/api";
-const readableTaskTitles = {
-  1: "Prepare project documentation",
-  2: "Review pending assignments",
-  3: "Update project progress",
-  4: "Submit completed project report",
-  5: "Organize development tasks",
-  6: "Review team feedback",
-};
 
 function DashboardPage() {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Fetch tasks from the mock API
   const loadTasks = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -48,14 +39,16 @@ function DashboardPage() {
     }
   }, []);
 
-  // Fetch data when the Dashboard loads
   useEffect(() => {
     loadTasks();
   }, [loadTasks]);
 
-  // Calculate statistics dynamically
-  const completedTasks = tasks.filter((task) => task.completed).length;
-  const pendingTasks = tasks.filter((task) => !task.completed).length;
+  const completedTasks = tasks.filter(
+    (task) => task.status === "Completed"
+  ).length;
+  const pendingTasks = tasks.filter(
+    (task) => task.status === "Pending"
+  ).length;
 
   const stats = [
     {
@@ -152,7 +145,7 @@ function DashboardPage() {
             <div>
               <h2 className="text-xl font-semibold">Recent Tasks</h2>
               <p className="mt-1 text-sm text-slate-400">
-                Tasks retrieved from the Mock REST API.
+                Tasks stored in your MongoDB database.
               </p>
             </div>
 
@@ -204,25 +197,26 @@ function DashboardPage() {
                   >
                     <div>
                       <p className="font-medium text-slate-200">
-                    {readableTaskTitles[task.id] || task.title}
-                    </p>
-
-                    <p className="mt-1 text-xs text-slate-500">
-                    Original API title: {task.title}
-                    </p>
+                        {task.title}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-400">
+                        {task.assignedEmployee} · {task.priority} priority
+                      </p>
                       <p className="mt-1 text-xs text-slate-500">
-                        Task ID: {task.id} | User ID: {task.userId}
+                        Due {new Date(task.dueDate).toLocaleDateString()}
                       </p>
                     </div>
 
                     <span
                       className={`w-fit rounded-full px-3 py-1 text-xs font-medium ${
-                        task.completed
+                        task.status === "Completed"
                           ? "bg-emerald-400/10 text-emerald-400"
-                          : "bg-amber-400/10 text-amber-400"
+                          : task.status === "In Progress"
+                            ? "bg-cyan-400/10 text-cyan-400"
+                            : "bg-amber-400/10 text-amber-400"
                       }`}
                     >
-                      {task.completed ? "Completed" : "Pending"}
+                      {task.status}
                     </span>
                   </div>
                 ))

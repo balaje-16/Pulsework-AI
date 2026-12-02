@@ -1,4 +1,5 @@
 
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -16,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { createTask } from "@/lib/api";
 
 // 1. Define Zod validation schema
 const taskSchema = z.object({
@@ -33,11 +35,8 @@ const taskSchema = z.object({
 
   assignedEmployee: z
     .string()
-    .min(1, "Please select an employee.")
-    .refine(
-      (value) => ["Arun", "Priya", "Rahul", "Sneha"].includes(value),
-      "Please select a valid employee."
-    ),
+    .trim()
+    .min(1, "Please enter an employee name."),
 
   priority: z.enum(["Low", "Medium", "High"], {
     message: "Please select a priority.",
@@ -65,6 +64,9 @@ const taskSchema = z.object({
 });
 
 function CreateTaskPage() {
+  const [submissionError, setSubmissionError] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+
   // 2. Integrate Zod with React Hook Form
   const {
     register,
@@ -83,11 +85,20 @@ function CreateTaskPage() {
     },
   });
 
-  // 3. Submit only validated data
-  const onSubmit = (data) => {
-    console.log("New Task Submitted:", data);
-    alert("Task created successfully! Check the console.");
-    reset();
+  const onSubmit = async (data) => {
+    setSubmissionError("");
+    setSubmitted(false);
+
+    try {
+      await createTask(data);
+      reset();
+      setSubmitted(true);
+    } catch (error) {
+      setSubmissionError(
+        error.response?.data?.message ||
+          "Unable to create task. Please try again."
+      );
+    }
   };
 
   // Reusable error message
@@ -142,6 +153,16 @@ function CreateTaskPage() {
           </CardHeader>
 
           <CardContent>
+            {submissionError && (
+              <p className="mb-5 text-sm text-red-400" role="alert">
+                {submissionError}
+              </p>
+            )}
+            {submitted && (
+              <p className="mb-5 text-sm text-emerald-400" role="status">
+                Task created successfully.
+              </p>
+            )}
             <form
               onSubmit={handleSubmit(onSubmit)}
               noValidate
@@ -192,18 +213,14 @@ function CreateTaskPage() {
                     Assigned Employee *
                   </Label>
 
-                  <select
+                  <Input
                     id="assignedEmployee"
+                    type="text"
+                    placeholder="Enter employee name"
                     aria-invalid={!!errors.assignedEmployee}
                     {...register("assignedEmployee")}
-                    className="h-11 w-full rounded-md border border-slate-700 bg-[#0c1220] px-3 text-sm text-white outline-none focus:ring-2 focus:ring-cyan-400"
-                  >
-                    <option value="">Select employee</option>
-                    <option value="Arun">Arun</option>
-                    <option value="Priya">Priya</option>
-                    <option value="Rahul">Rahul</option>
-                    <option value="Sneha">Sneha</option>
-                  </select>
+                    className="h-11 border-slate-700 bg-[#0c1220] text-white placeholder:text-slate-500"
+                  />
 
                   <ErrorMessage error={errors.assignedEmployee} />
                 </div>
