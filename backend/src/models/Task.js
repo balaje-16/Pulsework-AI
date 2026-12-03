@@ -36,6 +36,16 @@ const taskSchema = new mongoose.Schema(
       required: true,
       default: "Pending",
     },
+    attachment: {
+      url: {
+        type: String,
+        trim: true,
+      },
+      publicId: {
+        type: String,
+        trim: true,
+      },
+    },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

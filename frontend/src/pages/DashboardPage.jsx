@@ -9,15 +9,20 @@ import {
   Plus,
   RefreshCw,
   AlertCircle,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { fetchTasks } from "@/lib/api";
+import { deleteTask, fetchTasks } from "@/lib/api";
 
 function DashboardPage() {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [taskActionMessage, setTaskActionMessage] = useState("");
+  const [taskActionError, setTaskActionError] = useState("");
+  const [deletingTaskId, setDeletingTaskId] = useState(null);
 
   const loadTasks = useCallback(async () => {
     setLoading(true);
@@ -42,6 +47,35 @@ function DashboardPage() {
   useEffect(() => {
     loadTasks();
   }, [loadTasks]);
+
+  const handleDelete = async (task) => {
+    if (!window.confirm(`Delete "${task.title}"? This cannot be undone.`)) {
+      return;
+    }
+
+    setTaskActionMessage("");
+    setTaskActionError("");
+    setDeletingTaskId(task.id);
+
+    try {
+      const result = await deleteTask(task.id);
+      setTasks((currentTasks) =>
+        currentTasks.filter((currentTask) => currentTask.id !== task.id)
+      );
+      if (result.warning) {
+        setTaskActionError(result.warning);
+      } else {
+        setTaskActionMessage(result.message || "Task deleted.");
+      }
+    } catch (deleteError) {
+      setTaskActionError(
+        deleteError.response?.data?.message ||
+          "Unable to delete task. Please try again."
+      );
+    } finally {
+      setDeletingTaskId(null);
+    }
+  };
 
   const completedTasks = tasks.filter(
     (task) => task.status === "Completed"
@@ -152,6 +186,17 @@ function DashboardPage() {
             <ClipboardList className="text-cyan-400" size={23} />
           </div>
 
+          {taskActionMessage && (
+            <p className="mb-4 text-sm text-emerald-400" role="status">
+              {taskActionMessage}
+            </p>
+          )}
+          {taskActionError && (
+            <p className="mb-4 text-sm text-red-400" role="alert">
+              {taskActionError}
+            </p>
+          )}
+
           {/* Loading State */}
           {loading && (
             <div className="flex items-center justify-center gap-3 py-12 text-cyan-400">
@@ -205,19 +250,53 @@ function DashboardPage() {
                       <p className="mt-1 text-xs text-slate-500">
                         Due {new Date(task.dueDate).toLocaleDateString()}
                       </p>
+                      {task.attachment?.url && (
+                        <a
+                          href={task.attachment.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-3 inline-flex items-center gap-2 text-sm text-cyan-400 hover:text-cyan-300"
+                        >
+                          <img
+                            src={task.attachment.url}
+                            alt=""
+                            className="h-10 w-10 rounded object-cover"
+                          />
+                          View attachment
+                        </a>
+                      )}
                     </div>
 
-                    <span
-                      className={`w-fit rounded-full px-3 py-1 text-xs font-medium ${
-                        task.status === "Completed"
-                          ? "bg-emerald-400/10 text-emerald-400"
-                          : task.status === "In Progress"
-                            ? "bg-cyan-400/10 text-cyan-400"
-                            : "bg-amber-400/10 text-amber-400"
-                      }`}
-                    >
-                      {task.status}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`w-fit rounded-full px-3 py-1 text-xs font-medium ${
+                          task.status === "Completed"
+                            ? "bg-emerald-400/10 text-emerald-400"
+                            : task.status === "In Progress"
+                              ? "bg-cyan-400/10 text-cyan-400"
+                              : "bg-amber-400/10 text-amber-400"
+                        }`}
+                      >
+                        {task.status}
+                      </span>
+                      <Link
+                        to={`/tasks/${task.id}/edit`}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-700 px-2.5 text-xs text-slate-300 transition hover:bg-white/5 hover:text-white"
+                      >
+                        <Pencil size={14} />
+                        Edit
+                      </Link>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        disabled={deletingTaskId === task.id}
+                        onClick={() => handleDelete(task)}
+                      >
+                        <Trash2 size={14} />
+                        {deletingTaskId === task.id ? "Deleting..." : "Delete"}
+                      </Button>
+                    </div>
                   </div>
                 ))
               )}

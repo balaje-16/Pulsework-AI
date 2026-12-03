@@ -1,9 +1,9 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Link } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ClipboardPlus, RotateCcw } from "lucide-react";
 
 import {
@@ -17,7 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { createTask } from "@/lib/api";
+import { createTask, fetchTask, updateTask } from "@/lib/api";
 
 // 1. Define Zod validation schema
 const taskSchema = z.object({
@@ -64,8 +64,17 @@ const taskSchema = z.object({
 });
 
 function CreateTaskPage() {
+  const { taskId } = useParams();
+  const navigate = useNavigate();
+  const isEditing = Boolean(taskId);
   const [submissionError, setSubmissionError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [attachment, setAttachment] = useState(null);
+  const [attachmentError, setAttachmentError] = useState("");
+  const [fileInputKey, setFileInputKey] = useState(0);
+  const [taskLoading, setTaskLoading] = useState(isEditing);
+  const [editValues, setEditValues] = useState(null);
+  const [existingAttachment, setExistingAttachment] = useState(null);
 
   // 2. Integrate Zod with React Hook Form
   const {
@@ -85,13 +94,89 @@ function CreateTaskPage() {
     },
   });
 
+  useEffect(() => {
+    if (!taskId) return undefined;
+
+    let active = true;
+    const loadTask = async () => {
+      try {
+        const task = await fetchTask(taskId);
+        const values = {
+          title: task.title,
+          description: task.description,
+          assignedEmployee: task.assignedEmployee,
+          priority: task.priority,
+          dueDate: task.dueDate.slice(0, 10),
+          status: task.status,
+        };
+
+        if (active) {
+          setEditValues(values);
+          setExistingAttachment(task.attachment?.url ? task.attachment : null);
+          reset(values);
+        }
+      } catch (error) {
+        if (active) {
+          setSubmissionError(
+            error.response?.data?.message || "Unable to load this task."
+          );
+        }
+      } finally {
+        if (active) setTaskLoading(false);
+      }
+    };
+
+    loadTask();
+    return () => {
+      active = false;
+    };
+  }, [taskId, reset]);
+
+  const resetTaskForm = () => {
+    reset();
+    setAttachment(null);
+    setAttachmentError("");
+    setFileInputKey((key) => key + 1);
+    setSubmitted(false);
+  };
+
+  const handleReset = () => {
+    if (isEditing && editValues) {
+      reset(editValues);
+      setSubmissionError("");
+      return;
+    }
+
+    resetTaskForm();
+  };
+
+  const onAttachmentChange = (event) => {
+    const file = event.target.files?.[0] || null;
+    if (file && file.size > 5 * 1024 * 1024) {
+      setAttachment(null);
+      setAttachmentError("Image must be 5 MB or smaller.");
+      event.target.value = "";
+      return;
+    }
+
+    setAttachment(file);
+    setAttachmentError("");
+  };
+
   const onSubmit = async (data) => {
     setSubmissionError("");
     setSubmitted(false);
+    setAttachmentError("");
 
     try {
-      await createTask(data);
-      reset();
+      if (isEditing) {
+        await updateTask(taskId, data);
+        navigate("/dashboard");
+        return;
+      }
+
+      await createTask(data, attachment);
+      resetTaskForm();
       setSubmitted(true);
     } catch (error) {
       setSubmissionError(
@@ -118,11 +203,11 @@ function CreateTaskPage() {
 
         {/* Back Navigation */}
         <Link
-          to="/"
+          to={isEditing ? "/dashboard" : "/"}
           className="mb-8 inline-flex items-center gap-2 text-sm text-slate-400 transition hover:text-cyan-400"
         >
           <ArrowLeft size={16} />
-          Back to home
+          {isEditing ? "Back to dashboard" : "Back to home"}
         </Link>
 
         {/* Page Heading */}
@@ -132,11 +217,13 @@ function CreateTaskPage() {
           </div>
 
           <h1 className="text-3xl font-bold tracking-tight">
-            Create New Task
+            {isEditing ? "Edit Task" : "Create New Task"}
           </h1>
 
           <p className="mt-2 text-sm text-slate-400">
-            Add task details and assign responsibility.
+            {isEditing
+              ? "Update task details and assignment."
+              : "Add task details and assign responsibility."}
           </p>
         </div>
 
@@ -144,15 +231,25 @@ function CreateTaskPage() {
         <Card className="border-white/10 bg-[#111827] text-white shadow-2xl shadow-black/20">
           <CardHeader>
             <CardTitle className="text-xl text-white">
-              Task Information
+              {isEditing ? "Edit Task Information" : "Task Information"}
             </CardTitle>
 
             <CardDescription className="text-slate-400">
-              Complete all required fields to create a task.
+              {isEditing
+                ? "Update the fields below and save your changes."
+                : "Complete all required fields to create a task."}
             </CardDescription>
           </CardHeader>
 
           <CardContent>
+            {taskLoading ? (
+              <p className="py-8 text-center text-slate-400">Loading task...</p>
+            ) : isEditing && !editValues ? (
+              <p className="text-sm text-red-400" role="alert">
+                {submissionError || "Unable to load this task."}
+              </p>
+            ) : (
+              <>
             {submissionError && (
               <p className="mb-5 text-sm text-red-400" role="alert">
                 {submissionError}
@@ -204,6 +301,58 @@ function CreateTaskPage() {
 
                 <ErrorMessage error={errors.description} />
               </div>
+
+              {isEditing ? (
+                <div className="space-y-2">
+                  <Label className="text-slate-300">Image Attachment</Label>
+                  {existingAttachment ? (
+                    <a
+                      href={existingAttachment.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-2 text-sm text-cyan-400 hover:text-cyan-300"
+                    >
+                      <img
+                        src={existingAttachment.url}
+                        alt=""
+                        className="h-10 w-10 rounded object-cover"
+                      />
+                      View current attachment
+                    </a>
+                  ) : (
+                    <p className="text-sm text-slate-500">
+                      No image attached.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Label htmlFor="attachment" className="text-slate-300">
+                    Image Attachment (optional)
+                  </Label>
+                  <Input
+                    key={fileInputKey}
+                    id="attachment"
+                    type="file"
+                    accept="image/jpeg,image/png,image/gif,image/webp"
+                    onChange={onAttachmentChange}
+                    className="border-slate-700 bg-[#0c1220] text-white file:mr-3 file:rounded file:bg-slate-700 file:px-3 file:text-slate-200"
+                  />
+                  <p className="text-xs text-slate-500">
+                    JPEG, PNG, GIF, or WebP. Maximum size: 5 MB.
+                  </p>
+                  {attachment && (
+                    <p className="text-sm text-slate-300">
+                      Selected: {attachment.name}
+                    </p>
+                  )}
+                  {attachmentError && (
+                    <p className="text-sm text-red-400" role="alert">
+                      {attachmentError}
+                    </p>
+                  )}
+                </div>
+              )}
 
               <div className="grid gap-6 sm:grid-cols-2">
 
@@ -292,7 +441,7 @@ function CreateTaskPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => reset()}
+                  onClick={handleReset}
                   className="border-slate-700 bg-transparent text-slate-300 hover:bg-white/5 hover:text-white"
                 >
                   <RotateCcw size={16} />
@@ -305,11 +454,13 @@ function CreateTaskPage() {
                   className="bg-cyan-500 font-semibold text-slate-950 hover:bg-cyan-400"
                 >
                   <ClipboardPlus size={16} />
-                  Create Task
+                  {isEditing ? "Save Changes" : "Create Task"}
                 </Button>
 
               </div>
             </form>
+              </>
+            )}
           </CardContent>
         </Card>
       </div>

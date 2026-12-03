@@ -36,6 +36,14 @@ function App() {
           }
         />
         <Route
+          path="/tasks/:taskId/edit"
+          element={
+            <ProtectedRoute>
+              <CreateTaskPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/dashboard"
           element={
             <ProtectedRoute>

@@ -28,6 +28,26 @@ app.use((_req, res) => {
 });
 
 app.use((error, _req, res, _next) => {
+  if (error.name === "UnexpectedResponse" && Number.isInteger(error.http_code)) {
+    console.error("Cloudinary upload failed:", error);
+    const message =
+      error.http_code === 403
+        ? "Cloudinary denied the upload (403). Verify the active API key/secret pair and that uploads are allowed for this account."
+        : `Cloudinary upload failed with status ${error.http_code}.`;
+    return res.status(502).json({ message });
+  }
+
+  if (error.code === "LIMIT_FILE_SIZE") {
+    return res.status(413).json({ message: "Image must be 5 MB or smaller." });
+  }
+
+  if (
+    (typeof error.code === "string" && error.code.startsWith("LIMIT_")) ||
+    error.statusCode === 400
+  ) {
+    return res.status(400).json({ message: error.message });
+  }
+
   if (error instanceof SyntaxError && "body" in error) {
     return res.status(400).json({ message: "Request body must be valid JSON." });
   }

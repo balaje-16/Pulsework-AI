@@ -6,9 +6,6 @@ const TOKEN_KEY = "pulsework-auth-token";
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "/api",
   timeout: 10000,
-  headers: {
-    "Content-Type": "application/json",
-  },
 });
 
 api.interceptors.request.use((config) => {
@@ -45,8 +42,31 @@ export const fetchTasks = async () => {
   return response.data;
 };
 
-export const createTask = async (task) => {
-  const response = await api.post("/tasks", task);
+export const fetchTask = async (taskId) => {
+  const response = await api.get(`/tasks/${taskId}`);
+  return response.data;
+};
+
+export const createTask = async (task, attachment) => {
+  const formData = new FormData();
+  Object.entries(task).forEach(([key, value]) => {
+    formData.append(key, value);
+  });
+  if (attachment) {
+    formData.append("attachment", attachment);
+  }
+
+  const response = await api.post("/tasks", formData);
+  return response.data;
+};
+
+export const updateTask = async (taskId, task) => {
+  const response = await api.patch(`/tasks/${taskId}`, task);
+  return response.data;
+};
+
+export const deleteTask = async (taskId) => {
+  const response = await api.delete(`/tasks/${taskId}`);
   return response.data;
 };
 
