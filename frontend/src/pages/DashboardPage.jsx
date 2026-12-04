@@ -1,6 +1,6 @@
 
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   ClipboardList,
@@ -15,14 +15,30 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { deleteTask, fetchTasks } from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
 
 function DashboardPage() {
+  const navigate = useNavigate();
+  const { user, signOut } = useAuth();
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [taskActionMessage, setTaskActionMessage] = useState("");
   const [taskActionError, setTaskActionError] = useState("");
   const [deletingTaskId, setDeletingTaskId] = useState(null);
+  const [logoutError, setLogoutError] = useState("");
+
+  const handleLogout = async () => {
+    setLogoutError("");
+    try {
+      await signOut();
+      navigate("/login", { replace: true });
+    } catch (requestError) {
+      setLogoutError(
+        requestError.response?.data?.message || "Unable to log out. Please try again."
+      );
+    }
+  };
 
   const loadTasks = useCallback(async () => {
     setLoading(true);
@@ -126,7 +142,14 @@ function DashboardPage() {
             </p>
           </div>
 
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
+            {user?.role === "admin" && (
+              <Link to="/admin">
+                <Button variant="outline" className="border-white/10 text-slate-300">
+                  Manage Users
+                </Button>
+              </Link>
+            )}
             <Button
               variant="outline"
               onClick={loadTasks}
@@ -146,8 +169,21 @@ function DashboardPage() {
                 Create New Task
               </Button>
             </Link>
+            <Button
+              variant="outline"
+              onClick={handleLogout}
+              className="border-white/10 text-slate-300"
+            >
+              Log out
+            </Button>
           </div>
         </div>
+
+        {logoutError && (
+          <p className="mb-5 text-sm text-red-400" role="alert">
+            {logoutError}
+          </p>
+        )}
 
         {/* Statistics */}
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

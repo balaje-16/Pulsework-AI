@@ -1,7 +1,12 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import User from "../models/User.js";
-import { createAuthToken } from "../lib/auth.js";
+import {
+  authCookieName,
+  authCookieOptions,
+  createAuthToken,
+} from "../lib/auth.js";
+import { requireAuth } from "../middleware/requireAuth.js";
 
 const router = Router();
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -25,6 +30,11 @@ router.post("/register", async (req, res) => {
   if (normalizedEmail.length > 254 || !emailPattern.test(normalizedEmail)) {
     return res.status(400).json({ message: "Enter a valid email address." });
   }
+  if (normalizedEmail === process.env.ADMIN_EMAIL?.trim().toLowerCase()) {
+    return res.status(409).json({
+      message: "This account is provisioned by the administrator and cannot be registered publicly.",
+    });
+  }
   if (password.length < 8 || Buffer.byteLength(password, "utf8") > bcryptMaxPasswordBytes) {
     return res.status(400).json({ message: "Password must be at least 8 characters and no more than 72 bytes." });
   }
@@ -42,6 +52,7 @@ router.post("/register", async (req, res) => {
         id: user.id,
         fullName: user.fullName,
         email: user.email,
+        role: user.role,
       },
     });
   } catch (error) {
@@ -68,14 +79,31 @@ router.post("/login", async (req, res) => {
     return res.status(401).json({ message: "Invalid email or password." });
   }
 
+  res.cookie(authCookieName, createAuthToken(user.id), authCookieOptions());
   return res.json({
-    token: createAuthToken(user.id),
     user: {
       id: user.id,
       fullName: user.fullName,
       email: user.email,
+      role: user.role,
     },
   });
+});
+
+router.get("/me", requireAuth, (req, res) => {
+  return res.json({
+    user: {
+      id: req.user.id,
+      fullName: req.user.fullName,
+      email: req.user.email,
+      role: req.user.role,
+    },
+  });
+});
+
+router.post("/logout", (_req, res) => {
+  res.clearCookie(authCookieName, authCookieOptions(true));
+  return res.json({ message: "Logged out." });
 });
 
 export default router;

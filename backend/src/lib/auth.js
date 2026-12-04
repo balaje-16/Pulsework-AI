@@ -21,3 +21,20 @@ export function createAuthToken(userId) {
 export function verifyAuthToken(token) {
   return jwt.verify(token, jwtSecret);
 }
+
+export const authCookieName = "pulsework_session";
+
+export function authCookieOptions(clear = false) {
+  const options = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+  };
+
+  if (!clear) {
+    options.maxAge = 24 * 60 * 60 * 1000;
+  }
+
+  return options;
+}

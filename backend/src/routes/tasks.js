@@ -37,13 +37,17 @@ const editableFields = [
   "status",
 ];
 
+function taskScope(req) {
+  return req.user.role === "admin" ? {} : { createdBy: req.userId };
+}
+
 router.get("/", async (req, res) => {
   const limit = Number(req.query.limit ?? 6);
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
     return res.status(400).json({ message: "Limit must be an integer from 1 to 100." });
   }
 
-  const tasks = await Task.find({ createdBy: req.userId })
+  const tasks = await Task.find(taskScope(req))
     .sort({ createdAt: -1 })
     .limit(limit);
   return res.json(tasks);
@@ -52,7 +56,7 @@ router.get("/", async (req, res) => {
 router.get("/:id", async (req, res) => {
   const task = await Task.findOne({
     _id: req.params.id,
-    createdBy: req.userId,
+    ...taskScope(req),
   });
   if (!task) {
     return res.status(404).json({ message: "Task not found." });
@@ -112,7 +116,7 @@ router.patch("/:id", async (req, res) => {
   }
 
   const task = await Task.findOneAndUpdate(
-    { _id: req.params.id, createdBy: req.userId },
+    { _id: req.params.id, ...taskScope(req) },
     { $set: updates },
     { new: true, runValidators: true }
   );
@@ -126,7 +130,7 @@ router.patch("/:id", async (req, res) => {
 router.delete("/:id", async (req, res) => {
   const task = await Task.findOneAndDelete({
     _id: req.params.id,
-    createdBy: req.userId,
+    ...taskScope(req),
   });
   if (!task) {
     return res.status(404).json({ message: "Task not found." });

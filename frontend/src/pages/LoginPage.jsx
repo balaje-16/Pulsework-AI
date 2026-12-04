@@ -13,10 +13,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { loginUser, saveAuthToken } from "@/lib/api";
+import { loginUser } from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
 
 function LoginPage() {
   const navigate = useNavigate();
+  const { setUser } = useAuth();
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -29,8 +31,8 @@ function LoginPage() {
     setIsSubmitting(true);
 
     try {
-      const { token } = await loginUser({ email, password });
-      saveAuthToken(token);
+      const { user } = await loginUser({ email, password });
+      setUser(user);
       navigate("/dashboard", { replace: true });
     } catch (requestError) {
       setError(

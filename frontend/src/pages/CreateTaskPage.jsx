@@ -4,7 +4,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ClipboardPlus, RotateCcw } from "lucide-react";
+import { ArrowLeft, ClipboardPlus, RotateCcw, Sparkles } from "lucide-react";
 
 import {
   Card,
@@ -17,7 +17,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { createTask, fetchTask, updateTask } from "@/lib/api";
+import {
+  createTask,
+  fetchTask,
+  generateTaskDraft,
+  updateTask,
+} from "@/lib/api";
 
 // 1. Define Zod validation schema
 const taskSchema = z.object({
@@ -75,12 +80,17 @@ function CreateTaskPage() {
   const [taskLoading, setTaskLoading] = useState(isEditing);
   const [editValues, setEditValues] = useState(null);
   const [existingAttachment, setExistingAttachment] = useState(null);
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiError, setAiError] = useState("");
+  const [aiNotice, setAiNotice] = useState("");
+  const [generatingDraft, setGeneratingDraft] = useState(false);
 
   // 2. Integrate Zod with React Hook Form
   const {
     register,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(taskSchema),
@@ -186,6 +196,28 @@ function CreateTaskPage() {
     }
   };
 
+  const handleGenerateDraft = async (event) => {
+    event.preventDefault();
+    setAiError("");
+    setAiNotice("");
+    setGeneratingDraft(true);
+
+    try {
+      const draft = await generateTaskDraft(aiPrompt);
+      Object.entries(draft).forEach(([field, value]) => {
+        setValue(field, value, { shouldDirty: true, shouldValidate: true });
+      });
+      setAiNotice("Draft generated. Review the fields before saving.");
+    } catch (requestError) {
+      setAiError(
+        requestError.response?.data?.message ||
+          "Unable to generate a task draft. Please try again."
+      );
+    } finally {
+      setGeneratingDraft(false);
+    }
+  };
+
   // Reusable error message
   const ErrorMessage = ({ error }) => {
     if (!error) return null;
@@ -250,6 +282,56 @@ function CreateTaskPage() {
               </p>
             ) : (
               <>
+            {!isEditing && (
+              <form
+                onSubmit={handleGenerateDraft}
+                className="mb-7 rounded-lg border border-cyan-400/20 bg-cyan-400/5 p-4"
+              >
+                <div className="mb-3 flex items-center gap-2 text-cyan-300">
+                  <Sparkles size={17} />
+                  <h3 className="font-medium">Draft with AI</h3>
+                </div>
+                <label
+                  htmlFor="aiPrompt"
+                  className="mb-2 block text-sm text-slate-300"
+                >
+                  Describe what needs to get done
+                </label>
+                <textarea
+                  id="aiPrompt"
+                  value={aiPrompt}
+                  onChange={(event) => setAiPrompt(event.target.value)}
+                  rows={3}
+                  maxLength={1000}
+                  placeholder="For example: Prepare a launch checklist for the new customer portal by next Friday."
+                  required
+                  className="w-full resize-y rounded-md border border-slate-700 bg-[#0c1220] px-3 py-2 text-sm text-white placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-cyan-400"
+                />
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-xs text-slate-500">
+                    AI suggestions can be inaccurate; review before saving.
+                  </span>
+                  <Button
+                    type="submit"
+                    disabled={generatingDraft || !aiPrompt.trim()}
+                    className="bg-cyan-500 text-slate-950 hover:bg-cyan-400"
+                  >
+                    <Sparkles size={15} />
+                    {generatingDraft ? "Generating..." : "Generate draft"}
+                  </Button>
+                </div>
+                {aiError && (
+                  <p className="mt-3 text-sm text-red-400" role="alert">
+                    {aiError}
+                  </p>
+                )}
+                {aiNotice && (
+                  <p className="mt-3 text-sm text-emerald-400" role="status">
+                    {aiNotice}
+                  </p>
+                )}
+              </form>
+            )}
             {submissionError && (
               <p className="mb-5 text-sm text-red-400" role="alert">
                 {submissionError}

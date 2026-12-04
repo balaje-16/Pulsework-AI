@@ -5,10 +5,14 @@ import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import CreateTaskPage from "./pages/CreateTaskPage";
 import DashboardPage from "./pages/DashboardPage";
-import { hasAuthToken } from "./lib/api";
+import AdminUsersPage from "./pages/AdminUsersPage";
+import { AuthProvider, useAuth } from "./context/AuthContext";
 
-function ProtectedRoute({ children }) {
-  return hasAuthToken() ? children : <Navigate to="/login" replace />;
+function ProtectedRoute({ children, role }) {
+  const { user } = useAuth();
+  if (!user) return <Navigate to="/login" replace />;
+  if (role && user.role !== role) return <Navigate to="/dashboard" replace />;
+  return children;
 }
 
 function PlaceholderPage({ title }) {
@@ -22,38 +26,74 @@ function PlaceholderPage({ title }) {
 function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/system-status" element={<SystemStatusPage />} />
-        <Route
-          path="/create-task"
-          element={
-            <ProtectedRoute>
-              <CreateTaskPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/tasks/:taskId/edit"
-          element={
-            <ProtectedRoute>
-              <CreateTaskPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute>
-              <DashboardPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="*" element={<PlaceholderPage title="404 - Page Not Found" />} />
-      </Routes>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
     </BrowserRouter>
+  );
+}
+
+function AppRoutes() {
+  const { loading, error, refreshUser } = useAuth();
+  if (loading) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#090d16] text-slate-300">
+        Verifying session...
+      </main>
+    );
+  }
+
+  if (error) {
+    return (
+      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#090d16] px-6 text-center text-slate-300">
+        <p role="alert">{error}</p>
+        <button className="text-cyan-400 hover:text-cyan-300" onClick={refreshUser}>
+          Retry
+        </button>
+      </main>
+    );
+  }
+
+  return (
+    <Routes>
+      <Route path="/" element={<LandingPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/system-status" element={<SystemStatusPage />} />
+      <Route
+        path="/create-task"
+        element={
+          <ProtectedRoute>
+            <CreateTaskPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/tasks/:taskId/edit"
+        element={
+          <ProtectedRoute>
+            <CreateTaskPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute>
+            <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute role="admin">
+            <AdminUsersPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="*" element={<PlaceholderPage title="404 - Page Not Found" />} />
+    </Routes>
   );
 }
 

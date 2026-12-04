@@ -1,5 +1,6 @@
 import dotenv from "dotenv";
 import mongoose from "mongoose";
+import { bootstrapAdmin } from "./lib/bootstrapAdmin.js";
 import { fileURLToPath } from "node:url";
 
 dotenv.config({
@@ -13,10 +14,11 @@ const { default: app } = await import("./app.js");
 
 try {
   await mongoose.connect(mongoUri);
+  await bootstrapAdmin();
   app.listen(port, () => {
     console.log(`Pulsework API listening on port ${port}`);
   });
 } catch (error) {
-  console.error("Unable to connect to MongoDB:", error);
+  console.error("Backend startup failed:", error);
   process.exitCode = 1;
 }
